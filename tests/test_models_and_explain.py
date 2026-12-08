@@ -11,6 +11,8 @@ from forecastwise.explain import explain_sentence
 from forecastwise.features import FEATURE_COLUMNS, build_features, split_by_time
 from forecastwise.models import (
     SeasonalNaiveModel,
+    apply_conformal_offset,
+    fit_conformal_offset,
     predict_lightgbm_quantiles,
     predict_torch_lstm,
     train_lightgbm_quantiles,
@@ -52,6 +54,13 @@ def test_metrics_and_coverage():
     assert mase_vs_naive(y, pred, naive) == pytest.approx(0.5)
     assert coverage_80(y, pred - 15.0, pred + 15.0) == pytest.approx(100.0)
     assert coverage_80(y, pred - 5.0, pred + 5.0) == pytest.approx(0.0)
+
+    # CQR validation offset should widen under-covering intervals to hit ~80%
+    val_preds = np.column_stack([pred - 5.0, pred, pred + 5.0])
+    offset = fit_conformal_offset(y, val_preds, coverage=0.80)
+    assert offset >= 5.0
+    cal_preds = apply_conformal_offset(val_preds, offset)
+    assert coverage_80(y, cal_preds[:, 0], cal_preds[:, 2]) >= 80.0
 
 
 def test_explain_sentence_top_three_drivers():

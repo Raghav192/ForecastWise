@@ -8,11 +8,13 @@ from pathlib import Path
 import joblib
 
 from forecastwise.data import PROCESSED_PARQUET, build_hourly_dataset
-from forecastwise.features import FEATURE_COLUMNS, build_features, split_by_time
+from forecastwise.features import FEATURE_COLUMNS, TARGET_COLUMN, build_features, split_by_time
 from forecastwise.models import (
     ARTIFACTS_DIR,
     MODEL_VERSION,
     QUANTILES,
+    fit_conformal_offset,
+    predict_lightgbm_quantiles,
     train_lightgbm_quantiles,
 )
 from scripts.download_data import download_eirgrid_demand, download_met_eireann
@@ -34,6 +36,10 @@ def main() -> None:
         feat_df = build_features(raw_df)
         train_df, val_df, _ = split_by_time(feat_df, val_months=2, test_months=2)
         models = train_lightgbm_quantiles(train_df, val_df)
+        val_preds = predict_lightgbm_quantiles(models, val_df)
+        cqr_offset = fit_conformal_offset(
+            val_df[TARGET_COLUMN].to_numpy(), val_preds, coverage=0.80
+        )
         Path(ARTIFACTS_DIR).mkdir(parents=True, exist_ok=True)
         joblib.dump(
             {
@@ -41,6 +47,7 @@ def main() -> None:
                 "feature_cols": list(FEATURE_COLUMNS),
                 "quantiles": QUANTILES,
                 "model_version": MODEL_VERSION,
+                "cqr_offset": cqr_offset,
             },
             lgb_path,
         )

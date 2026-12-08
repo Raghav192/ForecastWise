@@ -78,6 +78,8 @@ def load_eirgrid_demand(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, dict[str
         "eirgrid_invalid_timestamps": invalid_ts,
         "eirgrid_nonexistent_dst_rows": nonexistent_dst,
         "eirgrid_hourly_rows": len(hourly),
+        "eirgrid_raw_min_date": str(dt_naive.min()),
+        "eirgrid_raw_max_date": str(dt_naive.max()),
     }
     return hourly, stats
 
@@ -192,12 +194,15 @@ def build_hourly_dataset(
     note_lines = [
         "# Data Quality Note",
         "",
-        f"- **Date range (UTC)**: `{start_utc.isoformat()}` to `{end_utc.isoformat()}`",
-        f"- **Total hourly records**: `{len(merged):,}`",
+        f"- **Aligned date range (UTC)**: `{start_utc.isoformat()}` to `{end_utc.isoformat()}`",
+        f"- **Total hourly records**: `{len(merged):,}` ({len(merged) // 24} days × 24 hours)",
         (
-            f"- **EirGrid 15-min raw rows**: `{demand_stats['eirgrid_raw_15m_rows']:,}` "
-            f"(duplicates dropped: `{demand_stats['eirgrid_duplicate_15m_rows']}`, "
-            f"NaN 15-min rows dropped: `{demand_stats['eirgrid_nan_15m_rows']}`)"
+            f"- **EirGrid 15-min raw rows downloaded**: `{demand_stats['eirgrid_raw_15m_rows']:,}` "
+            f"(`{demand_stats['eirgrid_raw_min_date']}` to "
+            f"`{demand_stats['eirgrid_raw_max_date']}`, "
+            f"duplicates dropped: `{demand_stats['eirgrid_duplicate_15m_rows']}`, "
+            f"NaN 15-min rows dropped: `{demand_stats['eirgrid_nan_15m_rows']}`, "
+            f"trailing post-weather rows trimmed when aligning to `{end_utc.date().isoformat()}`)"
         ),
         f"- **Missing demand hours before interpolation**: `{missing_demand_hours}`",
         f"- **Missing weather hours (temp) before interpolation**: `{missing_weather_hours}`",

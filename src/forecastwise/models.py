@@ -134,11 +134,35 @@ def predict_lightgbm_quantiles(
     models: dict[float, lgb.LGBMRegressor],
     df: pd.DataFrame,
     feature_cols: tuple[str, ...] = FEATURE_COLUMNS,
+    cqr_offset: float = 0.0,
 ) -> np.ndarray:
-    """Predict sorted (N, 3) quantile array [p10, p50, p90] from LightGBM models."""
+    """Predict sorted (N, 3) quantile array [p10, p50, p90] with optional CQR offset."""
     X = df[list(feature_cols)]
     preds = np.column_stack([models[q].predict(X) for q in QUANTILES])
-    return np.sort(preds, axis=1)
+    preds = np.sort(preds, axis=1)
+    if cqr_offset != 0.0:
+        preds = apply_conformal_offset(preds, cqr_offset)
+    return preds
+
+
+def fit_conformal_offset(
+    y_val: np.ndarray,
+    val_preds: np.ndarray,
+    coverage: float = 0.80,
+) -> float:
+    """Compute conformalized quantile regression (CQR) symmetric margin on validation residuals."""
+    scores = np.maximum(val_preds[:, 0] - y_val, y_val - val_preds[:, 2])
+    n = len(scores)
+    level = min(1.0, float(np.ceil((n + 1) * coverage) / n))
+    return float(np.quantile(scores, level))
+
+
+def apply_conformal_offset(preds: np.ndarray, offset: float) -> np.ndarray:
+    """Widen (or tighten) [p10, p90] symmetrically by a validation CQR offset."""
+    out = np.sort(preds.copy(), axis=1)
+    out[:, 0] = out[:, 0] - offset
+    out[:, 2] = out[:, 2] + offset
+    return np.sort(out, axis=1)
 
 
 def train_torch_lstm(
@@ -247,6 +271,7 @@ def predict_torch_lstm(
     bundle: dict,
     full_df: pd.DataFrame,
     df: pd.DataFrame,
+    apply_cqr: bool = False,
 ) -> np.ndarray:
     """Predict sorted (N, 3) quantile array [p10, p50, p90] from trained LSTM bundle."""
     feature_cols = bundle["feature_cols"]
@@ -263,8 +288,10 @@ def predict_torch_lstm(
     with torch.no_grad():
         preds_scaled = model(torch.from_numpy(seq_scaled), torch.from_numpy(tab_scaled)).numpy()
 
-    preds = preds_scaled * bundle["y_std"] + bundle["y_mean"]
-    return np.sort(preds, axis=1)
+    preds = np.sort(preds_scaled * bundle["y_std"] + bundle["y_mean"], axis=1)
+    if apply_cqr and bundle.get("cqr_offset", 0.0) != 0.0:
+        preds = apply_conformal_offset(preds, float(bundle["cqr_offset"]))
+    return preds
 
 
 def train_and_save_all(
@@ -283,9 +310,19 @@ def train_and_save_all(
 
     print("Training LightGBM quantile models (p10, p50, p90)...")
     lgb_models = train_lightgbm_quantiles(train_df, val_df)
+    lgb_val_preds = predict_lightgbm_quantiles(lgb_models, val_df)
+    lgb_cqr_offset = fit_conformal_offset(
+        val_df[TARGET_COLUMN].to_numpy(dtype=np.float64), lgb_val_preds, coverage=0.80
+    )
+    print(f"  LightGBM validation CQR offset (80% band): {lgb_cqr_offset:+.2f} MW")
 
     print("Training PyTorch DemandLSTM with pinball loss...")
     lstm_bundle = train_torch_lstm(feat_df, train_df, val_df)
+    lstm_val_preds = predict_torch_lstm(lstm_bundle, feat_df, val_df)
+    lstm_cqr_offset = fit_conformal_offset(
+        val_df[TARGET_COLUMN].to_numpy(dtype=np.float64), lstm_val_preds, coverage=0.80
+    )
+    print(f"  PyTorch LSTM validation CQR offset (80% band): {lstm_cqr_offset:+.2f} MW")
 
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     lgb_path = artifacts_dir / "lightgbm_quantiles.pkl"
@@ -295,6 +332,7 @@ def train_and_save_all(
             "feature_cols": list(FEATURE_COLUMNS),
             "quantiles": QUANTILES,
             "model_version": MODEL_VERSION,
+            "cqr_offset": lgb_cqr_offset,
         },
         lgb_path,
     )
@@ -310,6 +348,7 @@ def train_and_save_all(
             "y_std": lstm_bundle["y_std"],
             "feature_cols": lstm_bundle["feature_cols"],
             "best_val_loss": lstm_bundle["best_val_loss"],
+            "cqr_offset": lstm_cqr_offset,
         },
         lstm_path,
     )

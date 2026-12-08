@@ -170,7 +170,12 @@ def create_app(
         models = lgb_bundle["models"]
         model_version = lgb_bundle.get("model_version", MODEL_VERSION)
 
-        preds = predict_lightgbm_quantiles(models, day_df, feature_cols=feature_cols)
+        preds = predict_lightgbm_quantiles(
+            models,
+            day_df,
+            feature_cols=feature_cols,
+            cqr_offset=float(lgb_bundle.get("cqr_offset", 0.0)),
+        )
         explanation = explain_day_from_model(models[0.5], day_df, feature_names=feature_cols)
 
         hourly_items: list[dict] = []

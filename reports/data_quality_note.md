@@ -1,8 +1,8 @@
 # Data Quality Note
 
-- **Date range (UTC)**: `2023-01-01T00:00:00+00:00` to `2026-11-30T23:00:00+00:00`
-- **Total hourly records**: `34,320`
-- **EirGrid 15-min raw rows**: `138,240` (duplicates dropped: `0`, NaN 15-min rows dropped: `254`)
+- **Aligned date range (UTC)**: `2023-01-01T00:00:00+00:00` to `2026-11-30T23:00:00+00:00`
+- **Total hourly records**: `34,320` (1430 days × 24 hours)
+- **EirGrid 15-min raw rows downloaded**: `138,240` (`2023-01-01 00:00:00` to `2026-12-08 15:30:00`, duplicates dropped: `0`, NaN 15-min rows dropped: `254`, trailing post-weather rows trimmed when aligning to `2026-11-30`)
 - **Missing demand hours before interpolation**: `5`
 - **Missing weather hours (temp) before interpolation**: `0`
 - **Weather duplicate timestamps dropped**: `0`

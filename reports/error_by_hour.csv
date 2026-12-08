@@ -1,4 +1,4 @@
-hour,naive_mae_mw,lgbm_mae_mw,lstm_mae_mw
+hour_dublin_local,naive_mae_mw,lgbm_mae_mw,lstm_mae_mw
 0,81.45,59.07,90.64
 1,79.01,53.42,46.95
 2,75.65,59.4,58.75

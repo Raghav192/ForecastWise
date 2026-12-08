@@ -1,4 +1,4 @@
-model,mae_mw,mase,coverage_80_pct,mean_band_width_mw
-Seasonal Naive (lag 168h),134.06,1.0,,
-LightGBM Quantile,92.47,0.69,67.94,242.01
-PyTorch LSTM Quantile,96.25,0.718,75.59,272.91
+model,mae_mw,mase,raw_coverage_80_pct,coverage_80_pct,mean_band_width_mw,cqr_offset_mw
+Seasonal Naive (lag 168h),134.06,1.0,,,,
+LightGBM Quantile (CQR-calibrated),92.47,0.69,67.94,81.31,335.9,46.95
+PyTorch LSTM Quantile (CQR-calibrated),96.25,0.718,75.59,84.06,330.74,28.91

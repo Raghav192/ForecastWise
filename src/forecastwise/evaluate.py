@@ -1,4 +1,4 @@
-"""Evaluate forecasting models, breakdowns, and weather robustness checks on the test set."""
+"""Evaluate forecasting models, breakdowns, winter fold, and weather robustness checks."""
 
 from __future__ import annotations
 
@@ -22,9 +22,12 @@ from forecastwise.features import (
 from forecastwise.models import (
     ARTIFACTS_DIR,
     SeasonalNaiveModel,
+    apply_conformal_offset,
+    fit_conformal_offset,
     predict_lightgbm_quantiles,
     predict_torch_lstm,
     train_lightgbm_quantiles,
+    train_torch_lstm,
 )
 
 REPORTS_DIR = Path("reports")
@@ -58,6 +61,76 @@ def _day_type_series(df: pd.DataFrame) -> pd.Series:
     return pd.Series(labels, index=df.index, name="day_type")
 
 
+def evaluate_winter_fold(
+    feat_df: pd.DataFrame,
+    reports_dir: Path = REPORTS_DIR,
+) -> pd.DataFrame | None:
+    """Evaluate a second seasonal fold covering Winter (Dec 2025 - Feb 2026)."""
+    clean = feat_df.dropna(subset=list(FEATURE_COLUMNS) + [TARGET_COLUMN]).reset_index(drop=True)
+    val_start = pd.Timestamp("2025-09-01 00:00:00", tz="UTC")
+    test_start = pd.Timestamp("2025-12-01 00:00:00", tz="UTC")
+    test_end = pd.Timestamp("2026-03-01 00:00:00", tz="UTC")
+
+    train_w = clean[clean["timestamp"] < val_start].reset_index(drop=True)
+    val_mask = (clean["timestamp"] >= val_start) & (clean["timestamp"] < test_start)
+    val_w = clean[val_mask].reset_index(drop=True)
+    test_mask = (clean["timestamp"] >= test_start) & (clean["timestamp"] < test_end)
+    test_w = clean[test_mask].reset_index(drop=True)
+    if len(train_w) < 2000 or len(val_w) < 500 or len(test_w) < 500:
+        return None
+
+    y_true = test_w[TARGET_COLUMN].to_numpy(dtype=np.float64)
+    y_val = val_w[TARGET_COLUMN].to_numpy(dtype=np.float64)
+
+    naive_pred = SeasonalNaiveModel().predict(test_w)
+
+    lgb_models = train_lightgbm_quantiles(train_w, val_w)
+    lgb_val_raw = predict_lightgbm_quantiles(lgb_models, val_w)
+    lgb_offset = fit_conformal_offset(y_val, lgb_val_raw, coverage=0.80)
+    lgb_raw = predict_lightgbm_quantiles(lgb_models, test_w)
+    lgb_cal = apply_conformal_offset(lgb_raw, lgb_offset)
+
+    lstm_bundle = train_torch_lstm(feat_df, train_w, val_w)
+    lstm_val_raw = predict_torch_lstm(lstm_bundle, feat_df, val_w)
+    lstm_offset = fit_conformal_offset(y_val, lstm_val_raw, coverage=0.80)
+    lstm_raw = predict_torch_lstm(lstm_bundle, feat_df, test_w)
+    lstm_cal = apply_conformal_offset(lstm_raw, lstm_offset)
+
+    winter_df = pd.DataFrame(
+        [
+            {
+                "model": "Seasonal Naive (lag 168h)",
+                "mae_mw": round(mae_mw(y_true, naive_pred), 2),
+                "mase": round(mase_vs_naive(y_true, naive_pred, naive_pred), 3),
+                "raw_coverage_80_pct": np.nan,
+                "coverage_80_pct": np.nan,
+                "mean_band_width_mw": np.nan,
+            },
+            {
+                "model": "LightGBM Quantile (CQR-calibrated)",
+                "mae_mw": round(mae_mw(y_true, lgb_cal[:, 1]), 2),
+                "mase": round(mase_vs_naive(y_true, lgb_cal[:, 1], naive_pred), 3),
+                "raw_coverage_80_pct": round(coverage_80(y_true, lgb_raw[:, 0], lgb_raw[:, 2]), 2),
+                "coverage_80_pct": round(coverage_80(y_true, lgb_cal[:, 0], lgb_cal[:, 2]), 2),
+                "mean_band_width_mw": round(float(np.mean(lgb_cal[:, 2] - lgb_cal[:, 0])), 2),
+            },
+            {
+                "model": "PyTorch LSTM Quantile (CQR-calibrated)",
+                "mae_mw": round(mae_mw(y_true, lstm_cal[:, 1]), 2),
+                "mase": round(mase_vs_naive(y_true, lstm_cal[:, 1], naive_pred), 3),
+                "raw_coverage_80_pct": round(
+                    coverage_80(y_true, lstm_raw[:, 0], lstm_raw[:, 2]), 2
+                ),
+                "coverage_80_pct": round(coverage_80(y_true, lstm_cal[:, 0], lstm_cal[:, 2]), 2),
+                "mean_band_width_mw": round(float(np.mean(lstm_cal[:, 2] - lstm_cal[:, 0])), 2),
+            },
+        ]
+    )
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    winter_df.to_csv(reports_dir / "winter_fold_results.csv", index=False)
+    return winter_df
+
+
 def evaluate_all(
     parquet_path: Path = PROCESSED_PARQUET,
     artifacts_dir: Path = ARTIFACTS_DIR,
@@ -74,14 +147,18 @@ def evaluate_all(
     naive = SeasonalNaiveModel()
     naive_pred = naive.predict(test_df)
 
-    # 2. LightGBM Quantiles
+    # 2. LightGBM Quantiles (raw and validation-calibrated via CQR)
     lgb_bundle = joblib.load(artifacts_dir / "lightgbm_quantiles.pkl")
     lgb_models = lgb_bundle["models"]
-    lgb_preds = predict_lightgbm_quantiles(lgb_models, test_df)
+    lgb_cqr_offset = float(lgb_bundle.get("cqr_offset", 0.0))
+    lgb_raw = predict_lightgbm_quantiles(lgb_models, test_df)
+    lgb_preds = apply_conformal_offset(lgb_raw, lgb_cqr_offset)
 
-    # 3. PyTorch LSTM Quantiles
+    # 3. PyTorch LSTM Quantiles (raw and validation-calibrated via CQR)
     lstm_bundle = torch.load(artifacts_dir / "torch_lstm.pt", weights_only=False)
-    lstm_preds = predict_torch_lstm(lstm_bundle, feat_df, test_df)
+    lstm_cqr_offset = float(lstm_bundle.get("cqr_offset", 0.0))
+    lstm_raw = predict_torch_lstm(lstm_bundle, feat_df, test_df, apply_cqr=False)
+    lstm_preds = apply_conformal_offset(lstm_raw, lstm_cqr_offset)
 
     results = pd.DataFrame(
         [
@@ -89,29 +166,37 @@ def evaluate_all(
                 "model": "Seasonal Naive (lag 168h)",
                 "mae_mw": round(mae_mw(y_true, naive_pred), 2),
                 "mase": round(mase_vs_naive(y_true, naive_pred, naive_pred), 3),
+                "raw_coverage_80_pct": np.nan,
                 "coverage_80_pct": np.nan,
                 "mean_band_width_mw": np.nan,
+                "cqr_offset_mw": np.nan,
             },
             {
-                "model": "LightGBM Quantile",
+                "model": "LightGBM Quantile (CQR-calibrated)",
                 "mae_mw": round(mae_mw(y_true, lgb_preds[:, 1]), 2),
                 "mase": round(mase_vs_naive(y_true, lgb_preds[:, 1], naive_pred), 3),
+                "raw_coverage_80_pct": round(coverage_80(y_true, lgb_raw[:, 0], lgb_raw[:, 2]), 2),
                 "coverage_80_pct": round(coverage_80(y_true, lgb_preds[:, 0], lgb_preds[:, 2]), 2),
                 "mean_band_width_mw": round(float(np.mean(lgb_preds[:, 2] - lgb_preds[:, 0])), 2),
+                "cqr_offset_mw": round(lgb_cqr_offset, 2),
             },
             {
-                "model": "PyTorch LSTM Quantile",
+                "model": "PyTorch LSTM Quantile (CQR-calibrated)",
                 "mae_mw": round(mae_mw(y_true, lstm_preds[:, 1]), 2),
                 "mase": round(mase_vs_naive(y_true, lstm_preds[:, 1], naive_pred), 3),
+                "raw_coverage_80_pct": round(
+                    coverage_80(y_true, lstm_raw[:, 0], lstm_raw[:, 2]), 2
+                ),
                 "coverage_80_pct": round(
                     coverage_80(y_true, lstm_preds[:, 0], lstm_preds[:, 2]), 2
                 ),
                 "mean_band_width_mw": round(float(np.mean(lstm_preds[:, 2] - lstm_preds[:, 0])), 2),
+                "cqr_offset_mw": round(lstm_cqr_offset, 2),
             },
         ]
     )
 
-    # Error breakdown by hour of day and day type
+    # Error breakdown by Europe/Dublin local hour of day and day type
     eval_df = test_df[["hour", "weekday", "is_holiday"]].copy()
     eval_df["day_type"] = _day_type_series(test_df)
     eval_df["err_naive"] = np.abs(y_true - naive_pred)
@@ -123,6 +208,7 @@ def evaluate_all(
         .mean()
         .rename(
             columns={
+                "hour": "hour_dublin_local",
                 "err_naive": "naive_mae_mw",
                 "err_lgbm": "lgbm_mae_mw",
                 "err_lstm": "lstm_mae_mw",
@@ -142,12 +228,16 @@ def evaluate_all(
         .round(2)
     )
 
-    # Robustness check: (a) drop weather features (retrain LightGBM without weather),
-    # (b) add realistic forecast noise to weather features on test_df
+    # Robustness check: (a) drop weather features, (b) add forecast-like noise to weather
     no_weather_cols = CALENDAR_FEATURES + LAG_FEATURES
     lgb_no_weather = train_lightgbm_quantiles(train_df, val_df, feature_cols=no_weather_cols)
+    no_w_offset = fit_conformal_offset(
+        val_df[TARGET_COLUMN].to_numpy(dtype=np.float64),
+        predict_lightgbm_quantiles(lgb_no_weather, val_df, feature_cols=no_weather_cols),
+        coverage=0.80,
+    )
     no_weather_preds = predict_lightgbm_quantiles(
-        lgb_no_weather, test_df, feature_cols=no_weather_cols
+        lgb_no_weather, test_df, feature_cols=no_weather_cols, cqr_offset=no_w_offset
     )
 
     rng = np.random.default_rng(42)
@@ -163,9 +253,9 @@ def evaluate_all(
         noisy_test["rhum"] + rng.normal(0.0, 8.0, size=len(noisy_test)), 0.0, 100.0
     )
     noisy_lgb_preds = predict_lightgbm_quantiles(
-        lgb_models, noisy_test, feature_cols=FEATURE_COLUMNS
+        lgb_models, noisy_test, feature_cols=FEATURE_COLUMNS, cqr_offset=lgb_cqr_offset
     )
-    noisy_lstm_preds = predict_torch_lstm(lstm_bundle, feat_df, noisy_test)
+    noisy_lstm_preds = predict_torch_lstm(lstm_bundle, feat_df, noisy_test, apply_cqr=True)
 
     base_lgb_mae = mae_mw(y_true, lgb_preds[:, 1])
     base_lstm_mae = mae_mw(y_true, lstm_preds[:, 1])
@@ -173,11 +263,12 @@ def evaluate_all(
     noisy_lgb_mae = mae_mw(y_true, noisy_lgb_preds[:, 1])
     noisy_lstm_mae = mae_mw(y_true, noisy_lstm_preds[:, 1])
 
-    # Also test PyTorch LSTM with weather replaced by training means (weather dropped at test)
     mean_weather_test = test_df.copy()
     for wcol in WEATHER_FEATURES:
         mean_weather_test[wcol] = float(train_df[wcol].mean())
-    drop_weather_lstm_preds = predict_torch_lstm(lstm_bundle, feat_df, mean_weather_test)
+    drop_weather_lstm_preds = predict_torch_lstm(
+        lstm_bundle, feat_df, mean_weather_test, apply_cqr=True
+    )
     drop_weather_lstm_mae = mae_mw(y_true, drop_weather_lstm_preds[:, 1])
 
     robustness = pd.DataFrame(
@@ -246,8 +337,13 @@ def evaluate_all(
     by_day_type.to_csv(reports_dir / "error_by_day_type.csv", index=False)
     robustness.to_csv(reports_dir / "robustness_check.csv", index=False)
 
-    print("\n=== Test Set Results ===")
+    winter_df = evaluate_winter_fold(feat_df, reports_dir=reports_dir)
+
+    print("\n=== Test Set Results (Jun-Nov 2026) ===")
     print(results.to_string(index=False))
+    if winter_df is not None:
+        print("\n=== Second Test Fold: Winter (Dec 2025-Feb 2026) ===")
+        print(winter_df.to_string(index=False))
     print("\n=== Error by Day Type ===")
     print(by_day_type.to_string(index=False))
     print("\n=== Weather Robustness Check ===")
@@ -255,6 +351,7 @@ def evaluate_all(
 
     return {
         "results": results,
+        "winter_results": winter_df if winter_df is not None else pd.DataFrame(),
         "by_hour": by_hour,
         "by_day_type": by_day_type,
         "robustness": robustness,

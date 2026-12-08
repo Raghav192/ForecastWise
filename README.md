@@ -10,6 +10,7 @@ ForecastWise is a small, explainable day-ahead electricity demand forecasting se
 
 ```bash
 cp .env.example .env
+# Change API_KEY and POSTGRES_PASSWORD in .env before any public deployment
 docker compose up --build
 ```
 
@@ -44,7 +45,7 @@ Trained on `2023-01-08` to `2026-02-28` (`27,552` hours) and validated/CQR-calib
 
 | Model | MAE (MW) | MASE vs Naive | Raw 80% Coverage | Calibrated 80% Coverage | Mean Band Width (MW) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Seasonal Naive (lag 168h) | 134.06 | 1.000 | — | — | — |
+| Seasonal Naive (lag 168h) | 134.06 | 1.000 | - | - | - |
 | **LightGBM Quantile (CQR `+46.95 MW`)** | **92.47** | **0.690** | 67.94% | **81.31%** | 335.90 |
 | PyTorch LSTM Quantile (CQR `+28.91 MW`) | 96.25 | 0.718 | 75.59% | 84.06% | 330.74 |
 
@@ -56,7 +57,7 @@ Because the June–November holdout contains no winter months, a second seasonal
 
 | Model | MAE (MW) | MASE vs Naive | Raw 80% Coverage | Calibrated 80% Coverage | Mean Band Width (MW) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Seasonal Naive (lag 168h) | 204.00 | 1.000 | — | — | — |
+| Seasonal Naive (lag 168h) | 204.00 | 1.000 | - | - | - |
 | LightGBM Quantile (CQR-calibrated) | 119.33 | 0.585 | 54.91% | 71.48% | 321.13 |
 | **PyTorch LSTM Quantile (CQR-calibrated)** | **114.63** | **0.562** | 79.21% | **80.88%** | 372.48 |
 
@@ -120,7 +121,7 @@ Each forecast request runs `explain_sentence()` to turn the top three SHAP drive
 
 ## Limitations
 
-1. **National demand proxy**: Ireland's national grid demand aggregates millions of households, offices, and large energy users (including data centres). Individual SME meters are far noisier and have different load shapes — the *pipeline and validation method* transfer to an SME, not the national MW scale.
+1. **National demand proxy**: Ireland's national grid demand aggregates millions of households, offices, and large energy users (including data centres). Individual SME meters are far noisier and have different load shapes: the *pipeline and validation method* transfer to an SME, not the national MW scale.
 2. **Observed weather used as a forecast proxy**: Training and backtesting use historical observed Dublin Airport weather (`hly532.csv`) as if it were a day-ahead weather forecast. Live accuracy will be slightly lower due to real NWP weather forecast error (simulated above at `+3.21 MW` MAE for LightGBM).
 3. **Primary holdout excludes winter**: The main 6-month test set covers June–November 2026 only. As shown in the separate Winter fold (`Dec 2025 – Feb 2026`), winter MAE is roughly `25–30 MW` higher and LightGBM's autumn-calibrated CQR band drops to `71.48%` coverage when transitioning into winter cold snaps.
 

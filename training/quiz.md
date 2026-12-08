@@ -34,7 +34,7 @@ Answer these 8 questions in plain language (no maths or coding required).
 
 6. **A model achieves 40 MW average error (MAE) on normal weekdays, but 150 MW error on St Patrick's Day. What is the safest operational takeaway?**
    - A) Turn off the forecast completely.
-   - B) Average accuracy hides weak spots — check error separately on holidays and unusual days, and keep human oversight.
+   - B) Average accuracy hides weak spots: check error separately on holidays and unusual days, and keep human oversight.
    - C) Ignore public holidays in future data.
    - D) Only publish the `p10` number on holidays.
 
@@ -46,7 +46,7 @@ Answer these 8 questions in plain language (no maths or coding required).
 
 8. **If ForecastWise is trained on Ireland's national grid demand, can a single café or factory use those exact MW numbers for its own electricity bill?**
    - A) Yes, just divide by 100.
-   - B) No — the method transfers to a single business meter, not the national MW numbers; you must retrain on the business's own meter history.
+   - B) No, the method transfers to a single business meter, not the national MW numbers; you must retrain on the business's own meter history.
    - C) Yes, as long as the café is in Dublin.
    - D) Only during summer months.
 
@@ -54,11 +54,11 @@ Answer these 8 questions in plain language (no maths or coding required).
 
 ## Answer Key
 
-1. **B** — `p50` is the median forecast, and `[p10, p90]` is the 80% uncertainty band (10% chance below `p10`, 10% chance above `p90`).
-2. **B** — Always benchmark AI against a simple baseline (MASE < 1.0 means the model beats the naive rule).
-3. **C** — At midnight Tuesday, Tuesday 3:00 PM has not happened yet! Using it is data leakage.
-4. **B** — Time series must always be split chronologically (past trains, future tests).
-5. **A** — Using actual weather in backtests is an optimistic proxy; forecast weather adds noise in production.
-6. **B** — Always inspect subgroup errors (holidays, weekends, peak hours), not just one headline average.
-7. **B** — Local explanations (like SHAP) surface the top drivers so domain experts can spot nonsense before acting.
-8. **B** — National demand smooths out millions of users; an SME must apply the same pipeline to its own meter data.
+1. **B**: `p50` is the median forecast, and `[p10, p90]` is the 80% uncertainty band (10% chance below `p10`, 10% chance above `p90`).
+2. **B**: Always benchmark AI against a simple baseline (MASE < 1.0 means the model beats the naive rule).
+3. **C**: At midnight Tuesday, Tuesday 3:00 PM has not happened yet! Using it is data leakage.
+4. **B**: Time series must always be split chronologically (past trains, future tests).
+5. **A**: Using actual weather in backtests is an optimistic proxy; forecast weather adds noise in production.
+6. **B**: Always inspect subgroup errors (holidays, weekends, peak hours), not just one headline average.
+7. **B**: Local explanations (like SHAP) surface the top drivers so domain experts can spot nonsense before acting.
+8. **B**: National demand smooths out millions of users; an SME must apply the same pipeline to its own meter data.

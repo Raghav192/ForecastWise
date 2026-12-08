@@ -157,7 +157,6 @@ def generate_shap_reports(
     plt.savefig(beeswarm_path, dpi=150, bbox_inches="tight")
     plt.close()
 
-    # Local waterfall for the peak forecast hour in the test sample
     preds_sample = p50_model.predict(X_sample)
     peak_local_idx = int(np.argmax(preds_sample))
     plt.figure(figsize=(9, 6))

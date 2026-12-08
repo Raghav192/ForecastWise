@@ -28,11 +28,9 @@ def test_build_hourly_dataset_handles_dst_duplicates_and_holidays(tmp_path: Path
                 "Value": val,
             }
         )
-    # Append a duplicate 15-min row
     rows.append(rows[0].copy())
     pd.DataFrame(rows).to_csv(raw_dir / "eirgrid_demand_roi.csv", index=False)
 
-    # Minimal Met Eireann file with metadata preamble
     met_lines = [
         "Station Name: DUBLIN AIRPORT",
         "date,ind,rain,ind,temp,ind,wetb,dewpt,vappr,rhum,msl,ind,wdsp,ind,wddir,ww,w,sun,vis,clht,clamt",
@@ -55,10 +53,8 @@ def test_build_hourly_dataset_handles_dst_duplicates_and_holidays(tmp_path: Path
     assert df[["demand_mw", "temp", "rain", "wind", "rhum"]].isna().sum().sum() == 0
 
     local_dates = df["timestamp"].dt.tz_convert("Europe/Dublin").dt.strftime("%Y-%m-%d")
-    # St Patrick's Day 2024-03-17 in Dublin should be flagged as holiday=1
     st_patricks = df[local_dates == "2024-03-17"]
     assert (st_patricks["is_holiday"] == 1).all()
 
-    # Normal day 2024-03-20 should have is_holiday=0
     normal_day = df[local_dates == "2024-03-20"]
     assert (normal_day["is_holiday"] == 0).all()

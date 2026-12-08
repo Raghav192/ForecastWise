@@ -19,6 +19,9 @@ data/processed/
 *.csv
 !reports/*.csv
 !training/*.csv
+*.xlsx
+!training/synthetic_daily_demand.xlsx
+*.log
 
 # Model artifacts (trained locally, not raw data, though large binaries can be regenerated)
 artifacts/

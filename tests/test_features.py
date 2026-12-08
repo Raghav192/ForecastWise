@@ -79,6 +79,5 @@ def test_chronological_time_split_order_and_sizes():
     assert train_df["timestamp"].max() < val_df["timestamp"].min()
     assert val_df["timestamp"].max() < test_df["timestamp"].min()
 
-    # No timestamp overlap
     all_ts = pd.concat([train_df["timestamp"], val_df["timestamp"], test_df["timestamp"]])
     assert all_ts.is_unique

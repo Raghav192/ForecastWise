@@ -18,7 +18,7 @@
 - **Demand:** EirGrid 15-minute Irish grid demand (averaged to hourly MW).
 - **Weather:** Met Éireann Dublin Airport hourly temperature, rain, wind, and humidity.
 - **Calendar:** Irish public holidays (`holidays` library) + hour of day + weekday.
-- *Key caveat:* National demand stands in for a single business meter — the **method** transfers to an SME, not the MW numbers.
+- *Key caveat:* National demand stands in for a single business meter: the **method** transfers to an SME, not the MW numbers.
 
 ## Slide 4: Hands-On Spreadsheet Exercise (10 mins)
 - Open `synthetic_daily_demand.xlsx`.
@@ -37,7 +37,7 @@
 - `p10` to `p90` (80% band): 8 out of 10 days should land inside the shaded band.
 - Narrow band = confident (steady weekday); wide band = uncertain (cold snap or bank holiday).
 
-## Slide 7: How AI Gets It Wrong — Data Leakage & Random Splits
+## Slide 7: How AI Gets It Wrong: Data Leakage & Random Splits
 - **The cheating trap:** Using tomorrow's numbers or daytime readings to "predict" at midnight.
 - **Why random splits lie:** Mixing future and past lets models memorise neighbouring hours.
 - **Our rule:** Strict time split (train on older years -> validate on 3 months -> test on the final 6 months) and lags >= 24 hours.

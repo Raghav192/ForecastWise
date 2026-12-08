@@ -87,7 +87,7 @@ def _extract_pre_midnight_sequences(
         raise ValueError("Some forecast origins are missing from the hourly series.")
 
     origin_pos_int = origin_pos.astype(np.int64)
-    offsets = np.arange(-seq_len, 0, dtype=np.int64)[None, :]  # (1, 168)
+    offsets = np.arange(-seq_len, 0, dtype=np.int64)[None, :]
     idx_matrix = origin_pos_int[:, None] + offsets
     if (idx_matrix < 0).any():
         raise ValueError("Insufficient history (< 168h before midnight) for some targets.")

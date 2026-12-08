@@ -74,25 +74,21 @@ def test_api_health_auth_forecast_and_persistence(tmp_path: Path, monkeypatch):
         database_url=db_url,
     )
     with TestClient(app) as client:
-        # Static HTML page served
         html_resp = client.get("/")
         assert html_resp.status_code == 200
         assert "ForecastWise" in html_resp.text
 
-        # Health endpoint
         health_resp = client.get("/health")
         assert health_resp.status_code == 200
         assert health_resp.json()["status"] == "ok"
         assert health_resp.json()["model_version"] == MODEL_VERSION
 
-        # Missing or wrong API key rejected
         assert client.get(f"/forecast?date={valid_date}").status_code == 401
         assert (
             client.get(f"/forecast?date={valid_date}", headers={"X-API-Key": "wrong"}).status_code
             == 401
         )
 
-        # Valid forecast request returns 24 hours + explanation + persists to DB
         resp = client.get(
             f"/forecast?date={valid_date}",
             headers={"X-API-Key": "test-secret-key"},
@@ -106,7 +102,6 @@ def test_api_health_auth_forecast_and_persistence(tmp_path: Path, monkeypatch):
         for item in payload["hourly"]:
             assert item["p10"] <= item["p50"] <= item["p90"]
 
-        # Unknown date returns 404
         resp_404 = client.get(
             "/forecast?date=1999-01-01", headers={"X-API-Key": "test-secret-key"}
         )

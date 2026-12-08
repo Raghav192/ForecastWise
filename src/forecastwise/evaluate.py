@@ -143,18 +143,15 @@ def evaluate_all(
 
     y_true = test_df[TARGET_COLUMN].to_numpy(dtype=np.float64)
 
-    # 1. Seasonal Naive
     naive = SeasonalNaiveModel()
     naive_pred = naive.predict(test_df)
 
-    # 2. LightGBM Quantiles (raw and validation-calibrated via CQR)
     lgb_bundle = joblib.load(artifacts_dir / "lightgbm_quantiles.pkl")
     lgb_models = lgb_bundle["models"]
     lgb_cqr_offset = float(lgb_bundle.get("cqr_offset", 0.0))
     lgb_raw = predict_lightgbm_quantiles(lgb_models, test_df)
     lgb_preds = apply_conformal_offset(lgb_raw, lgb_cqr_offset)
 
-    # 3. PyTorch LSTM Quantiles (raw and validation-calibrated via CQR)
     lstm_bundle = torch.load(artifacts_dir / "torch_lstm.pt", weights_only=False)
     lstm_cqr_offset = float(lstm_bundle.get("cqr_offset", 0.0))
     lstm_raw = predict_torch_lstm(lstm_bundle, feat_df, test_df, apply_cqr=False)
@@ -196,7 +193,6 @@ def evaluate_all(
         ]
     )
 
-    # Error breakdown by Europe/Dublin local hour of day and day type
     eval_df = test_df[["hour", "weekday", "is_holiday"]].copy()
     eval_df["day_type"] = _day_type_series(test_df)
     eval_df["err_naive"] = np.abs(y_true - naive_pred)
@@ -228,7 +224,6 @@ def evaluate_all(
         .round(2)
     )
 
-    # Robustness check: (a) drop weather features, (b) add forecast-like noise to weather
     no_weather_cols = CALENDAR_FEATURES + LAG_FEATURES
     lgb_no_weather = train_lightgbm_quantiles(train_df, val_df, feature_cols=no_weather_cols)
     no_w_offset = fit_conformal_offset(

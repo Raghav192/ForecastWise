@@ -129,6 +129,163 @@
       background: transparent;
       font-family: inherit;
     }
+    .date-picker-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .date-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      color: var(--ink);
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .date-trigger:hover, .date-trigger.open {
+      border-color: var(--dark-tile);
+    }
+    .date-trigger .dt-lbl {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+    }
+    .date-trigger .dt-val {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 50;
+      width: 296px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 14px 32px rgba(15, 37, 43, 0.14);
+      padding: 14px;
+      display: none;
+    }
+    .cal-popover.open { display: block; }
+    .cal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .cal-selects {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .cal-selects select {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+    }
+    .cal-nav {
+      display: flex;
+      gap: 4px;
+    }
+    .cal-nav button {
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-nav button:hover {
+      background: #f1f5f9;
+    }
+    .cal-dow-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      margin-bottom: 4px;
+      text-align: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+    .cal-day {
+      height: 32px;
+      border: none;
+      background: transparent;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.1s ease;
+    }
+    .cal-day:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+    .cal-day.in-window:not(.selected) {
+      background: #f1f5f9;
+      font-weight: 600;
+    }
+    .cal-day.selected {
+      background: var(--dark-tile);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .cal-day.outside {
+      color: #cbd5e1;
+    }
+    .cal-day:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .cal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      gap: 6px;
+    }
+    .cal-quick {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cal-quick:hover {
+      background: #e2e8f0;
+    }
     .btn-primary {
       background: var(--dark-tile);
       color: #fff;
@@ -479,9 +636,41 @@
     </header>
 
     <div class="controls-bar">
-      <div class="ctrl-pill">
-        <label for="dateInput">Date (UTC)</label>
-        <input type="date" id="dateInput" />
+      <div class="date-picker-wrap" id="datePickerWrap">
+        <input type="hidden" id="dateInput" />
+        <button id="dateTrigger" class="date-trigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+          <span class="dt-lbl">Date (UTC)</span>
+          <span class="dt-val" id="dateTriggerLabel">—</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </button>
+        <div id="calPopover" class="cal-popover" role="dialog" aria-label="Choose forecast date">
+          <div class="cal-head">
+            <div class="cal-selects">
+              <select id="calMonthSel" aria-label="Month"></select>
+              <select id="calYearSel" aria-label="Year"></select>
+            </div>
+            <div class="cal-nav">
+              <button id="calPrevBtn" type="button" title="Previous month">‹</button>
+              <button id="calNextBtn" type="button" title="Next month">›</button>
+            </div>
+          </div>
+          <div class="cal-dow-row">
+            <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+          </div>
+          <div id="calDays" class="cal-days"></div>
+          <div class="cal-foot">
+            <div style="display:flex;gap:4px;">
+              <button id="calPrevWk" class="cal-quick" type="button">−7d</button>
+              <button id="calNextWk" class="cal-quick" type="button">+7d</button>
+            </div>
+            <button id="calLatestBtn" class="cal-quick" type="button">Latest Day</button>
+          </div>
+        </div>
       </div>
       <div class="ctrl-pill">
         <label for="apiKeyInput">X-API-Key</label>
@@ -611,6 +800,18 @@
 
   <script>
     const dateInput = document.getElementById("dateInput");
+    const datePickerWrap = document.getElementById("datePickerWrap");
+    const dateTrigger = document.getElementById("dateTrigger");
+    const dateTriggerLabel = document.getElementById("dateTriggerLabel");
+    const calPopover = document.getElementById("calPopover");
+    const calMonthSel = document.getElementById("calMonthSel");
+    const calYearSel = document.getElementById("calYearSel");
+    const calPrevBtn = document.getElementById("calPrevBtn");
+    const calNextBtn = document.getElementById("calNextBtn");
+    const calDays = document.getElementById("calDays");
+    const calPrevWk = document.getElementById("calPrevWk");
+    const calNextWk = document.getElementById("calNextWk");
+    const calLatestBtn = document.getElementById("calLatestBtn");
     const apiKeyInput = document.getElementById("apiKeyInput");
     const loadBtn = document.getElementById("loadBtn");
     const errorBox = document.getElementById("errorBox");
@@ -628,6 +829,85 @@
     let selectedDate = null;
     let earliestDate = null;
     let latestDate = null;
+    let viewYear = 2026;
+    let viewMonth = 10; // 0-indexed
+
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    function updateDateDisplay(iso) {
+      dateInput.value = iso;
+      if (!iso) {
+        dateTriggerLabel.textContent = "—";
+        return;
+      }
+      const fmt = formatTileDate(iso);
+      dateTriggerLabel.textContent = `${fmt.dow}, ${fmt.dayMonth} ${iso.slice(0, 4)}`;
+    }
+
+    function initCalendarSelects() {
+      calMonthSel.innerHTML = MONTH_NAMES.map((m, i) => `<option value="${i}">${m}</option>`).join("");
+      const minY = earliestDate ? Number(earliestDate.slice(0, 4)) : 2023;
+      const maxY = latestDate ? Number(latestDate.slice(0, 4)) : 2026;
+      const yrs = [];
+      for (let y = minY; y <= maxY; y++) yrs.push(`<option value="${y}">${y}</option>`);
+      calYearSel.innerHTML = yrs.join("");
+    }
+
+    function renderCalendar() {
+      calMonthSel.value = String(viewMonth);
+      calYearSel.value = String(viewYear);
+      calDays.innerHTML = "";
+
+      const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
+      const startDow = (firstOfMonth.getUTCDay() + 6) % 7; // Monday = 0
+      const gridStart = new Date(Date.UTC(viewYear, viewMonth, 1 - startDow));
+      const windowDates = new Set(Object.keys(windowCache));
+
+      for (let i = 0; i < 42; i++) {
+        const dt = new Date(gridStart.getTime() + i * 86400000);
+        const iso = dt.toISOString().slice(0, 10);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cal-day";
+        btn.textContent = String(dt.getUTCDate());
+
+        if (dt.getUTCMonth() !== viewMonth) btn.classList.add("outside");
+        if (windowDates.has(iso)) btn.classList.add("in-window");
+        if (iso === selectedDate) btn.classList.add("selected");
+
+        const outOfRange = (earliestDate && iso < earliestDate) || (latestDate && iso > latestDate);
+        if (outOfRange) {
+          btn.disabled = true;
+        } else {
+          btn.addEventListener("click", () => {
+            closeCalendar();
+            updateDateDisplay(iso);
+            loadWindow(iso);
+          });
+        }
+        calDays.appendChild(btn);
+      }
+    }
+
+    function openCalendar() {
+      if (selectedDate) {
+        viewYear = Number(selectedDate.slice(0, 4));
+        viewMonth = Number(selectedDate.slice(5, 7)) - 1;
+      }
+      renderCalendar();
+      calPopover.classList.add("open");
+      dateTrigger.classList.add("open");
+      dateTrigger.setAttribute("aria-expanded", "true");
+    }
+
+    function closeCalendar() {
+      calPopover.classList.remove("open");
+      dateTrigger.classList.remove("open");
+      dateTrigger.setAttribute("aria-expanded", "false");
+    }
 
     // Nighttime shading plugin for the main Chart.js canvas
     const nightShadePlugin = {
@@ -930,7 +1210,7 @@
 
     function selectDay(iso) {
       selectedDate = iso;
-      dateInput.value = iso;
+      updateDateDisplay(iso);
       const dates = Object.keys(windowCache).sort();
       renderWeekTiles(dates);
       if (windowCache[iso]) renderDetail(windowCache[iso]);
@@ -959,12 +1239,61 @@
         windowCache = {};
         valid.forEach((r) => { windowCache[r.date] = r; });
         selectedDate = windowCache[targetIso] ? targetIso : valid[valid.length - 1].date;
+        updateDateDisplay(selectedDate);
         renderWeekTiles(Object.keys(windowCache).sort());
         renderDetail(windowCache[selectedDate]);
       } catch (err) {
         showError(err.message || "Network error while loading forecast.");
       }
     }
+
+    dateTrigger.addEventListener("click", () => {
+      if (calPopover.classList.contains("open")) closeCalendar();
+      else openCalendar();
+    });
+    calPrevBtn.addEventListener("click", () => {
+      viewMonth -= 1;
+      if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+      renderCalendar();
+    });
+    calNextBtn.addEventListener("click", () => {
+      viewMonth += 1;
+      if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+      renderCalendar();
+    });
+    calMonthSel.addEventListener("change", () => {
+      viewMonth = Number(calMonthSel.value);
+      renderCalendar();
+    });
+    calYearSel.addEventListener("change", () => {
+      viewYear = Number(calYearSel.value);
+      renderCalendar();
+    });
+    calPrevWk.addEventListener("click", () => {
+      if (!selectedDate) return;
+      let target = shiftIsoDate(selectedDate, -7);
+      if (earliestDate && target < earliestDate) target = earliestDate;
+      closeCalendar();
+      loadWindow(target);
+    });
+    calNextWk.addEventListener("click", () => {
+      if (!selectedDate) return;
+      let target = shiftIsoDate(selectedDate, 7);
+      if (latestDate && target > latestDate) target = latestDate;
+      closeCalendar();
+      loadWindow(target);
+    });
+    calLatestBtn.addEventListener("click", () => {
+      if (!latestDate) return;
+      closeCalendar();
+      loadWindow(latestDate);
+    });
+    document.addEventListener("click", (e) => {
+      if (!datePickerWrap.contains(e.target)) closeCalendar();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeCalendar();
+    });
 
     btnSimple.addEventListener("click", () => {
       btnSimple.classList.add("active");
@@ -983,7 +1312,6 @@
     });
 
     loadBtn.addEventListener("click", () => loadWindow(dateInput.value));
-    dateInput.addEventListener("change", () => loadWindow(dateInput.value));
 
     async function init() {
       try {
@@ -991,10 +1319,9 @@
         const health = await resp.json();
         earliestDate = health.earliest_date;
         latestDate = health.latest_date;
-        if (earliestDate) dateInput.min = earliestDate;
+        initCalendarSelects();
         if (latestDate) {
-          dateInput.max = latestDate;
-          dateInput.value = latestDate;
+          updateDateDisplay(latestDate);
           await loadWindow(latestDate);
         } else {
           document.getElementById("explanationBox").textContent =

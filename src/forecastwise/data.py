@@ -150,14 +150,19 @@ def build_hourly_dataset(
 ) -> pd.DataFrame:
     """Clean, merge, interpolate minor gaps, and write hourly Parquet + data quality note."""
     demand_df, demand_stats = load_eirgrid_demand(raw_dir)
-    start_utc = demand_df["timestamp"].min()
-    end_utc = demand_df["timestamp"].max()
+    weather_all, _ = load_met_eireann_weather(raw_dir=raw_dir)
+    start_utc = max(demand_df["timestamp"].min(), weather_all["timestamp"].min())
+    raw_end = min(demand_df["timestamp"].max(), weather_all["timestamp"].max())
+    # Align end_utc to the last complete 23:00 UTC hour within the overlapping range
+    end_utc = raw_end.floor("D") - pd.Timedelta(hours=1) if raw_end.hour < 23 else raw_end
 
     weather_df, weather_stats = load_met_eireann_weather(
         raw_dir=raw_dir,
         start_utc=start_utc,
         end_utc=end_utc,
     )
+    demand_mask = (demand_df["timestamp"] >= start_utc) & (demand_df["timestamp"] <= end_utc)
+    demand_df = demand_df[demand_mask]
 
     full_index = pd.date_range(start=start_utc, end=end_utc, freq="h", tz="UTC")
     merged = pd.DataFrame({"timestamp": full_index})

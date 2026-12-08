@@ -1,0 +1,4 @@
+day_type,count,naive_mae_mw,lgbm_mae_mw,lstm_mae_mw
+Holiday,71,324.38,104.84,79.99
+Weekday,3072,136.6,94.39,97.62
+Weekend,1249,117.0,87.05,93.82

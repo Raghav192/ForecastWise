@@ -1,0 +1,7 @@
+scenario,mae_mw,delta_mae_mw,mase,coverage_80_pct
+LightGBM Baseline (with weather),92.47,0.0,0.69,67.94
+LightGBM Drop Weather (retrained without weather),98.46,5.99,0.734,74.7
+"LightGBM Noisy Weather (temp+2C, rain+1mm, wind+3kt, rhum+8%)",95.68,3.21,0.714,69.06
+PyTorch LSTM Baseline (with weather),96.25,0.0,0.718,75.59
+PyTorch LSTM Drop Weather (train-mean weather),112.14,15.88,0.836,68.69
+"PyTorch LSTM Noisy Weather (temp+2C, rain+1mm, wind+3kt, rhum+8%)",98.81,2.56,0.737,74.91

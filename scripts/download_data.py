@@ -90,7 +90,7 @@ def _fetch_eirgrid_chunk(
                 cur = wk_end + timedelta(days=1)
                 time.sleep(0.2)
                 continue
-        day_rows = _fetch_eirgrid_window(session, cur, cur, "day", max_retries=2)
+        day_rows = _fetch_eirgrid_window(session, cur, cur, "day", max_retries=6)
         if day_rows:
             collected.extend(day_rows)
         else:

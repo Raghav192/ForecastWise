@@ -9,6 +9,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import shap
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -29,6 +30,11 @@ class HourlyForecast(BaseModel):
     p10: float
     p50: float
     p90: float
+    temp: float | None = None
+    rain: float | None = None
+    wind: float | None = None
+    rhum: float | None = None
+    is_holiday: int | None = None
 
 
 class ForecastResponse(BaseModel):
@@ -83,15 +89,18 @@ def _load_resources(
                 latest_date = full_dates[-1].isoformat()
 
     lgb_bundle = None
+    shap_explainer = None
     lgb_path = a_dir / "lightgbm_quantiles.pkl"
     if lgb_path.exists():
         lgb_bundle = joblib.load(lgb_path)
+        shap_explainer = shap.TreeExplainer(lgb_bundle["models"][0.5])
 
     return {
         "engine": engine,
         "session_factory": session_factory,
         "feat_df": feat_df,
         "lgb_bundle": lgb_bundle,
+        "shap_explainer": shap_explainer,
         "earliest_date": earliest_date,
         "latest_date": latest_date,
     }
@@ -176,7 +185,12 @@ def create_app(
             feature_cols=feature_cols,
             cqr_offset=float(lgb_bundle.get("cqr_offset", 0.0)),
         )
-        explanation = explain_day_from_model(models[0.5], day_df, feature_names=feature_cols)
+        explanation = explain_day_from_model(
+            models[0.5],
+            day_df,
+            feature_names=feature_cols,
+            explainer=res.get("shap_explainer"),
+        )
 
         hourly_items: list[dict] = []
         for idx, row in day_df.iterrows():
@@ -187,6 +201,11 @@ def create_app(
                     "p10": round(float(preds[idx, 0]), 1),
                     "p50": round(float(preds[idx, 1]), 1),
                     "p90": round(float(preds[idx, 2]), 1),
+                    "temp": round(float(row["temp"]), 1),
+                    "rain": round(float(row["rain"]), 1),
+                    "wind": round(float(row["wind"]), 1),
+                    "rhum": round(float(row["rhum"]), 0),
+                    "is_holiday": int(row["is_holiday"]),
                 }
             )
 

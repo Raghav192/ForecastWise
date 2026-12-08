@@ -102,13 +102,14 @@ def explain_day_from_model(
     model,
     day_features: pd.DataFrame,
     feature_names: tuple[str, ...] = FEATURE_COLUMNS,
+    explainer: shap.TreeExplainer | None = None,
 ) -> str:
     """Explain the peak-hour forecast of a 24-hour day using TreeExplainer."""
-    explainer = shap.TreeExplainer(model)
+    tree_explainer = explainer or shap.TreeExplainer(model)
     X_day = day_features[list(feature_names)]
     preds = model.predict(X_day)
     peak_pos = int(np.argmax(preds))
-    shap_vals = explainer.shap_values(X_day.iloc[[peak_pos]])
+    shap_vals = tree_explainer.shap_values(X_day.iloc[[peak_pos]])
     shap_row = np.asarray(shap_vals)[0]
     return explain_sentence(shap_row, X_day.iloc[peak_pos], feature_names)
 

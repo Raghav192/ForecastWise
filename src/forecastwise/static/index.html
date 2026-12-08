@@ -3,147 +3,609 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ForecastWise — Ireland Day-Ahead Demand Forecast</title>
+  <title>ForecastWise — Day-Ahead Grid Demand</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f4f5f7;
       --card: #ffffff;
-      --text: #182230;
-      --muted: #526071;
-      --accent: #0f766e;
-      --border: #dce3ec;
+      --ink: #0f1c24;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --dark-tile: #0f252b;
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.14);
+      --temp-red: #b91c1c;
+      --wind-amber: #fef3c7;
+      --wind-ink: #78350f;
+      --night-bg: rgba(226, 232, 240, 0.42);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      padding: 24px;
+      color: var(--ink);
+      line-height: 1.45;
+      padding: 28px 24px 36px;
     }
-    .container {
-      max-width: 960px;
+    .page {
+      max-width: 1120px;
       margin: 0 auto;
     }
-    header {
-      margin-bottom: 20px;
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
     }
     h1 {
-      margin: 0 0 6px;
-      font-size: 1.75rem;
+      margin: 0 0 4px;
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
     .subtitle {
       margin: 0;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.86rem;
     }
-    .card {
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .summary-strip {
+      display: flex;
       background: var(--card);
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 18px;
-      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+      overflow: hidden;
     }
-    .controls {
+    .summary-cell {
+      padding: 10px 16px;
+      border-right: 1px solid var(--line);
+      min-width: 96px;
+    }
+    .summary-cell:last-child { border-right: none; }
+    .summary-cell .lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .summary-cell .val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-cell .unit {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    /* Compact controls bar */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .ctrl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+    }
+    .ctrl-pill label {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+    }
+    .ctrl-pill input {
+      border: none;
+      outline: none;
+      font-size: 0.82rem;
+      color: var(--ink);
+      background: transparent;
+      font-family: inherit;
+    }
+    .btn-primary {
+      background: var(--dark-tile);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+
+    /* 7-Day Tile Strip */
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 920px) {
+      .week-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    }
+    .day-tile {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 12px 10px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 150px;
+    }
+    .day-tile:hover {
+      border-color: #94a3b8;
+      transform: translateY(-1px);
+    }
+    .day-tile.hatched {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #ffffff,
+        #ffffff 6px,
+        #f8fafc 6px,
+        #f8fafc 12px
+      );
+    }
+    .day-tile.active {
+      background: var(--dark-tile);
+      background-image: none;
+      border-color: var(--dark-tile);
+      color: #ffffff;
+      box-shadow: 0 6px 16px rgba(15, 37, 43, 0.18);
+    }
+    .tile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.78rem;
+      margin-bottom: 8px;
+    }
+    .tile-dow { font-weight: 700; }
+    .tile-date { color: var(--muted); font-size: 0.72rem; }
+    .day-tile.active .tile-date { color: #94a3b8; }
+    .tile-icon { font-size: 1.15rem; margin-bottom: 6px; }
+    .tile-mw {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .tile-mw span {
+      font-size: 0.72rem;
+      font-weight: 500;
+      margin-left: 2px;
+      opacity: 0.8;
+    }
+    .tile-band {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .day-tile.active .tile-band { color: #cbd5e1; }
+    .tile-foot {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 0.7rem;
+    }
+    .tile-wx {
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 3px;
+    }
+    .tile-conf {
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+    .day-tile.active .tile-conf { color: #cbd5e1; }
+
+    /* Main Detail Card */
+    .detail-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px 22px 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    .detail-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .detail-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      flex-wrap: wrap;
+      max-width: 82%;
+    }
+    .detail-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .detail-explain {
+      margin: 0;
+      font-size: 0.86rem;
+      color: #334155;
+    }
+    .seg-toggle {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg-toggle button.active {
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* KPI Subbar */
+    .kpi-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.82rem;
+    }
+    .kpi-item .k-lbl {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+    .kpi-item .k-val {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Chart */
+    .chart-section {
+      position: relative;
+      padding: 16px 0 6px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 270px;
+    }
+
+    /* Hourly Strips (Detailed View) */
+    .strips {
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+    .strips.hidden { display: none; }
+    .strip-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .strip-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.25;
+    }
+    .strip-label strong {
+      display: block;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .strip-cells-24 {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      gap: 2px;
+      align-items: center;
+    }
+    .cell-box {
+      text-align: center;
+      font-size: 0.67rem;
+      font-variant-numeric: tabular-nums;
+      padding: 4px 1px;
+      border-radius: 3px;
+      background: #f8fafc;
+      color: #334155;
+    }
+    .cell-box.wind-high {
+      background: var(--wind-amber);
+      color: var(--wind-ink);
+      font-weight: 700;
+    }
+    .rain-cell {
+      height: 12px;
+      border-radius: 2px;
+      background: #e2e8f0;
+    }
+    .rain-cell.wet { background: var(--blue); }
+    .temp-spark-wrap {
+      height: 46px;
+      background: #f8fafc;
+      border: 1px solid #eef2f6;
+      border-radius: 6px;
+      padding: 2px 4px;
+    }
+    .band-spark-wrap {
+      height: 44px;
+      background: #f8fafc;
+      border: 1px solid #eef2f6;
+      border-radius: 6px;
+      padding: 2px 4px;
+    }
+
+    /* Legend + Footer */
+    .detail-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .legend-items {
       display: flex;
       flex-wrap: wrap;
       gap: 14px;
-      align-items: flex-end;
+      align-items: center;
     }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      display: inline-block;
     }
-    label {
-      font-size: 0.85rem;
+    .help-link {
+      color: #0f766e;
       font-weight: 600;
-      color: var(--muted);
-    }
-    input {
-      padding: 8px 11px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.95rem;
-    }
-    button {
-      padding: 9px 18px;
-      border: none;
-      border-radius: 6px;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      font-size: 0.95rem;
       cursor: pointer;
+      text-decoration: none;
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.74rem;
     }
-    button:hover { opacity: 0.92; }
-    .explanation {
-      background: #f0fdfa;
-      border-left: 4px solid var(--accent);
-      padding: 12px 16px;
-      border-radius: 6px;
-      margin-bottom: 16px;
-      font-size: 0.98rem;
+    .help-drawer {
+      margin-top: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.78rem;
+      color: #334155;
+      display: none;
     }
-    .meta {
+    .help-drawer.open { display: block; }
+    .footnote {
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
+      margin-top: 10px;
+      font-size: 0.72rem;
       color: var(--muted);
-      font-size: 0.85rem;
-      margin-bottom: 12px;
     }
-    .error {
-      color: #b91c1c;
+    .error-banner {
       background: #fef2f2;
+      color: #b91c1c;
       border: 1px solid #fecaca;
+      border-radius: 8px;
       padding: 10px 14px;
-      border-radius: 6px;
-      display: none;
       margin-bottom: 14px;
-    }
-    .chart-wrap {
-      position: relative;
-      height: 380px;
+      font-size: 0.85rem;
+      display: none;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>ForecastWise</h1>
-      <p class="subtitle">Explainable 24-hour Irish electricity demand forecast (p10–p90 uncertainty band)</p>
+  <div class="page">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">— 01 · DAY-AHEAD DEMAND</div>
+        <h1>ForecastWise</h1>
+        <p class="subtitle" id="subtitleText">Ireland (ROI) System Demand · EirGrid + Met Éireann · Loading...</p>
+      </div>
+      <div class="top-right">
+        <div class="summary-strip">
+          <div class="summary-cell">
+            <div class="lbl">Day Peak (p50)</div>
+            <div class="val" id="topPeak">—<span class="unit">MW</span></div>
+          </div>
+          <div class="summary-cell">
+            <div class="lbl">24h Mean</div>
+            <div class="val" id="topMean">—<span class="unit">MW</span></div>
+          </div>
+          <div class="summary-cell">
+            <div class="lbl">Avg 80% Band</div>
+            <div class="val" id="topWidth">—<span class="unit">MW</span></div>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <div class="card">
-      <div class="controls">
-        <div class="field">
-          <label for="dateInput">Forecast Date (UTC)</label>
-          <input type="date" id="dateInput" />
-        </div>
-        <div class="field">
-          <label for="apiKeyInput">API Key (X-API-Key)</label>
-          <input type="password" id="apiKeyInput" value="forecastwise-dev-key" />
-        </div>
-        <button id="loadBtn" type="button">Get Forecast</button>
+    <div class="controls-bar">
+      <div class="ctrl-pill">
+        <label for="dateInput">Date (UTC)</label>
+        <input type="date" id="dateInput" />
       </div>
+      <div class="ctrl-pill">
+        <label for="apiKeyInput">X-API-Key</label>
+        <input type="password" id="apiKeyInput" value="forecastwise-dev-key" size="18" />
+      </div>
+      <button id="loadBtn" class="btn-primary" type="button">Load 7-Day Window</button>
     </div>
 
-    <div id="errorBox" class="error"></div>
+    <div id="errorBox" class="error-banner"></div>
 
-    <div class="card">
-      <div class="meta">
-        <span id="metaDate">Date: —</span>
-        <span id="metaModel">Model: —</span>
+    <!-- 7-day strip -->
+    <section id="weekGrid" class="week-grid"></section>
+
+    <!-- Main detail panel -->
+    <section class="detail-card">
+      <div class="detail-head">
+        <div class="detail-title-wrap">
+          <h2 class="detail-title" id="detailTitle">—</h2>
+          <p class="detail-explain" id="explanationBox">Loading forecast...</p>
+        </div>
+        <div class="seg-toggle">
+          <button id="btnSimple" type="button">Simple</button>
+          <button id="btnDetailed" class="active" type="button">Detailed</button>
+        </div>
       </div>
-      <div id="explanationBox" class="explanation">Loading forecast...</div>
-      <div class="chart-wrap">
-        <canvas id="forecastChart"></canvas>
+
+      <div class="kpi-row">
+        <div class="kpi-item">
+          <span class="k-lbl">Grid Region</span>
+          <span class="k-val">Ireland · ROI</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Peak Demand (p50)</span>
+          <span class="k-val" id="kpiPeak">—</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Peak 80% Range</span>
+          <span class="k-val" id="kpiBand">—</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Daily Minimum</span>
+          <span class="k-val" id="kpiMin">—</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Temp Range</span>
+          <span class="k-val" id="kpiTemp">—</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Max Wind</span>
+          <span class="k-val" id="kpiWind">—</span>
+        </div>
+        <div class="kpi-item">
+          <span class="k-lbl">Confidence</span>
+          <span class="k-val" id="kpiConf">—</span>
+        </div>
       </div>
+
+      <div class="chart-section">
+        <div class="chart-wrap">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </div>
+
+      <div id="detailStrips" class="strips">
+        <div class="strip-row">
+          <div class="strip-label">
+            <strong>Temperature</strong>
+            <span id="tempRangeLbl">—</span>
+          </div>
+          <div class="temp-spark-wrap">
+            <canvas id="tempChart"></canvas>
+          </div>
+        </div>
+
+        <div class="strip-row">
+          <div class="strip-label">
+            <strong>Rain (mm/h)</strong>
+          </div>
+          <div id="rainStrip" class="strip-cells-24"></div>
+        </div>
+
+        <div class="strip-row">
+          <div class="strip-label">
+            <strong>Wind (kt)</strong>
+          </div>
+          <div id="windStrip" class="strip-cells-24"></div>
+        </div>
+
+        <div class="strip-row">
+          <div class="strip-label">
+            <strong>Humidity (%)</strong>
+          </div>
+          <div id="rhumStrip" class="strip-cells-24"></div>
+        </div>
+
+        <div class="strip-row">
+          <div class="strip-label">
+            <strong>Band Width</strong>
+            <span>p90 − p10 (MW)</span>
+          </div>
+          <div class="band-spark-wrap">
+            <canvas id="bandChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-footer">
+        <div class="legend-items">
+          <span class="leg-item"><span class="swatch" style="background:#2563eb"></span>p50 Forecast (MW)</span>
+          <span class="leg-item"><span class="swatch" style="background:rgba(37,99,235,0.2)"></span>80% CQR Band (p10–p90)</span>
+          <span class="leg-item"><span class="swatch" style="background:#e2e8f0"></span>Night (00–06, 18–23)</span>
+          <span class="leg-item"><span class="swatch" style="background:#fef3c7;border:1px solid #f59e0b"></span>Wind ≥ 15 kt</span>
+        </div>
+        <button id="helpToggle" class="help-link" type="button">How to read this forecast</button>
+      </div>
+
+      <div id="helpDrawer" class="help-drawer">
+        <strong>Reading the 80% uncertainty band:</strong> <code>p50</code> is the median day-ahead forecast produced at UTC midnight using only pre-midnight demand lags (≥ 24 h), Dublin Airport weather, and Irish public holiday flags. The shaded region spans <code>p10</code> to <code>p90</code> (calibrated via validation conformal residuals so ~80% of real hours land inside). Hover any hour to inspect exact values.
+      </div>
+    </section>
+
+    <div class="footnote">
+      <span>Hover any hour to inspect p10 / p50 / p90 and weather. Hatched day tiles indicate wider model spread or holiday uncertainty.</span>
+      <span id="modelFooter">National ROI demand stands in for a single SME meter (method transfers, not MW scale).</span>
     </div>
   </div>
 
@@ -152,10 +614,75 @@
     const apiKeyInput = document.getElementById("apiKeyInput");
     const loadBtn = document.getElementById("loadBtn");
     const errorBox = document.getElementById("errorBox");
-    const metaDate = document.getElementById("metaDate");
-    const metaModel = document.getElementById("metaModel");
-    const explanationBox = document.getElementById("explanationBox");
-    let chart = null;
+    const weekGrid = document.getElementById("weekGrid");
+    const detailStrips = document.getElementById("detailStrips");
+    const btnSimple = document.getElementById("btnSimple");
+    const btnDetailed = document.getElementById("btnDetailed");
+    const helpToggle = document.getElementById("helpToggle");
+    const helpDrawer = document.getElementById("helpDrawer");
+
+    let mainChart = null;
+    let tempChart = null;
+    let bandChart = null;
+    let windowCache = {};
+    let selectedDate = null;
+    let earliestDate = null;
+    let latestDate = null;
+
+    // Nighttime shading plugin for the main Chart.js canvas
+    const nightShadePlugin = {
+      id: "nightShade",
+      beforeDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.x) return;
+        ctx.save();
+        ctx.fillStyle = "rgba(226, 232, 240, 0.42)";
+        const x0 = scales.x.getPixelForValue(0);
+        const x6 = scales.x.getPixelForValue(6.5);
+        ctx.fillRect(x0, chartArea.top, x6 - x0, chartArea.bottom - chartArea.top);
+        const x18 = scales.x.getPixelForValue(17.5);
+        const x23 = scales.x.getPixelForValue(23);
+        ctx.fillRect(x18, chartArea.top, x23 - x18, chartArea.bottom - chartArea.top);
+        ctx.restore();
+      },
+    };
+
+    function shiftIsoDate(isoStr, deltaDays) {
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function formatTileDate(isoStr) {
+      const [y, m, d] = isoStr.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return {
+        dow: dt.toLocaleDateString("en-IE", { weekday: "short", timeZone: "UTC" }),
+        dayMonth: dt.toLocaleDateString("en-IE", { day: "numeric", month: "short", timeZone: "UTC" }),
+        full: dt.toLocaleDateString("en-IE", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }),
+      };
+    }
+
+    function weatherIcon(hourly) {
+      const totalRain = hourly.reduce((s, h) => s + (h.rain || 0), 0);
+      const holiday = hourly.some((h) => h.is_holiday === 1);
+      if (holiday) return "🗓️";
+      if (totalRain >= 3.0) return "🌧️";
+      if (totalRain >= 0.3) return "🌦️";
+      const avgWind = hourly.reduce((s, h) => s + (h.wind || 0), 0) / hourly.length;
+      return avgWind >= 14 ? "💨" : "⛅";
+    }
+
+    function confidenceInfo(meanWidth) {
+      if (meanWidth < 315) return { label: "Higher confidence", hatched: false };
+      if (meanWidth < 365) return { label: "Moderate confidence", hatched: false };
+      return { label: "Wider spread", hatched: true };
+    }
 
     function showError(msg) {
       errorBox.textContent = msg;
@@ -167,15 +694,99 @@
       errorBox.textContent = "";
     }
 
-    function renderChart(data) {
-      const labels = data.hourly.map((h) => String(h.hour).padStart(2, "0") + ":00");
-      const p10 = data.hourly.map((h) => h.p10);
-      const p50 = data.hourly.map((h) => h.p50);
-      const p90 = data.hourly.map((h) => h.p90);
+    async function fetchDay(isoDate) {
+      const resp = await fetch(`/forecast?date=${encodeURIComponent(isoDate)}`, {
+        headers: { "X-API-Key": apiKeyInput.value },
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.detail || `HTTP ${resp.status} for ${isoDate}`);
+      }
+      return resp.json();
+    }
 
-      if (chart) chart.destroy();
-      const ctx = document.getElementById("forecastChart").getContext("2d");
-      chart = new Chart(ctx, {
+    function renderWeekTiles(dates) {
+      weekGrid.innerHTML = "";
+      dates.forEach((iso) => {
+        const data = windowCache[iso];
+        if (!data) return;
+        const hrs = data.hourly;
+        const p50s = hrs.map((h) => h.p50);
+        const p10s = hrs.map((h) => h.p10);
+        const p90s = hrs.map((h) => h.p90);
+        const temps = hrs.map((h) => h.temp ?? 0);
+        const winds = hrs.map((h) => h.wind ?? 0);
+
+        const peakIdx = p50s.indexOf(Math.max(...p50s));
+        const avgWidth = hrs.reduce((s, h) => s + (h.p90 - h.p10), 0) / hrs.length;
+        const conf = confidenceInfo(avgWidth);
+        const fmt = formatTileDate(iso);
+
+        const tile = document.createElement("div");
+        tile.className = "day-tile";
+        if (conf.hatched) tile.classList.add("hatched");
+        if (iso === selectedDate) tile.classList.add("active");
+
+        tile.innerHTML = `
+          <div>
+            <div class="tile-head">
+              <span class="tile-dow">${fmt.dow}</span>
+              <span class="tile-date">${fmt.dayMonth}</span>
+            </div>
+            <div class="tile-icon">${weatherIcon(hrs)}</div>
+            <div class="tile-mw">${Math.round(p50s[peakIdx]).toLocaleString()}<span>MW peak</span></div>
+            <div class="tile-band">${Math.round(p10s[peakIdx]).toLocaleString()}–${Math.round(p90s[peakIdx]).toLocaleString()} MW</div>
+          </div>
+          <div class="tile-foot">
+            <div class="tile-wx">
+              <span>${Math.round(Math.min(...temps))}° / ${Math.round(Math.max(...temps))}°C</span>
+              <span>${Math.round(Math.max(...winds))} kt</span>
+            </div>
+            <div class="tile-conf">${conf.label}</div>
+          </div>
+        `;
+        tile.addEventListener("click", () => selectDay(iso));
+        weekGrid.appendChild(tile);
+      });
+    }
+
+    function renderDetail(data) {
+      const hrs = data.hourly;
+      const p10 = hrs.map((h) => h.p10);
+      const p50 = hrs.map((h) => h.p50);
+      const p90 = hrs.map((h) => h.p90);
+      const temps = hrs.map((h) => h.temp ?? 0);
+      const winds = hrs.map((h) => h.wind ?? 0);
+      const widths = hrs.map((h) => Math.round(h.p90 - h.p10));
+
+      const peakIdx = p50.indexOf(Math.max(...p50));
+      const minVal = Math.min(...p50);
+      const meanVal = p50.reduce((a, b) => a + b, 0) / p50.length;
+      const avgWidth = widths.reduce((a, b) => a + b, 0) / widths.length;
+      const conf = confidenceInfo(avgWidth);
+      const fmt = formatTileDate(data.date);
+
+      document.getElementById("subtitleText").textContent =
+        `Ireland (ROI) System Demand · EirGrid + Met Éireann · Model ${data.model_version}`;
+      document.getElementById("topPeak").innerHTML = `${Math.round(p50[peakIdx]).toLocaleString()}<span class="unit">MW</span>`;
+      document.getElementById("topMean").innerHTML = `${Math.round(meanVal).toLocaleString()}<span class="unit">MW</span>`;
+      document.getElementById("topWidth").innerHTML = `${Math.round(avgWidth).toLocaleString()}<span class="unit">MW</span>`;
+
+      document.getElementById("detailTitle").textContent = fmt.full;
+      document.getElementById("explanationBox").textContent = data.explanation;
+
+      document.getElementById("kpiPeak").textContent = `${Math.round(p50[peakIdx]).toLocaleString()} MW (${String(peakIdx).padStart(2, "0")}:00)`;
+      document.getElementById("kpiBand").textContent = `${Math.round(p10[peakIdx]).toLocaleString()}–${Math.round(p90[peakIdx]).toLocaleString()} MW`;
+      document.getElementById("kpiMin").textContent = `${Math.round(minVal).toLocaleString()} MW`;
+      document.getElementById("kpiTemp").textContent = `${Math.min(...temps).toFixed(1)}° to ${Math.max(...temps).toFixed(1)}°C`;
+      document.getElementById("kpiWind").textContent = `${Math.round(Math.max(...winds))} kt`;
+      document.getElementById("kpiConf").textContent = conf.label.replace(" confidence", "");
+      document.getElementById("tempRangeLbl").textContent = `${Math.round(Math.min(...temps))}° to ${Math.round(Math.max(...temps))}°C`;
+
+      const labels = hrs.map((h) => String(h.hour).padStart(2, "0"));
+
+      if (mainChart) mainChart.destroy();
+      mainChart = new Chart(document.getElementById("forecastChart"), {
         type: "line",
         data: {
           labels,
@@ -183,8 +794,8 @@
             {
               label: "p90 (Upper 80% Band)",
               data: p90,
-              borderColor: "rgba(15, 118, 110, 0.25)",
-              backgroundColor: "rgba(15, 118, 110, 0.14)",
+              borderColor: "rgba(37, 99, 235, 0.25)",
+              backgroundColor: "rgba(37, 99, 235, 0.14)",
               borderWidth: 1,
               pointRadius: 0,
               fill: "+1",
@@ -193,20 +804,21 @@
             {
               label: "p10 (Lower 80% Band)",
               data: p10,
-              borderColor: "rgba(15, 118, 110, 0.25)",
-              backgroundColor: "rgba(15, 118, 110, 0.14)",
+              borderColor: "rgba(37, 99, 235, 0.25)",
+              backgroundColor: "rgba(37, 99, 235, 0.14)",
               borderWidth: 1,
               pointRadius: 0,
               fill: false,
               tension: 0.25,
             },
             {
-              label: "p50 Forecast (MW)",
+              label: "p50 Demand (MW)",
               data: p50,
-              borderColor: "#0f766e",
-              backgroundColor: "#0f766e",
+              borderColor: "#2563eb",
+              backgroundColor: "#2563eb",
               borderWidth: 2.5,
-              pointRadius: 3,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
               fill: false,
               tension: 0.25,
             },
@@ -216,60 +828,183 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+          },
           scales: {
             y: {
-              title: { display: true, text: "System Demand (MW)" },
+              grid: { color: "#eef2f6" },
+              title: { display: true, text: "MW", font: { size: 11 } },
+              ticks: { font: { size: 11 } },
             },
             x: {
-              title: { display: true, text: "Hour (UTC)" },
+              grid: { display: false },
+              ticks: {
+                font: { size: 11 },
+                callback: (val, idx) => (idx % 3 === 0 ? labels[idx] : ""),
+              },
             },
+          },
+        },
+        plugins: [nightShadePlugin],
+      });
+
+      // Temperature sparkline
+      if (tempChart) tempChart.destroy();
+      tempChart = new Chart(document.getElementById("tempChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            data: temps,
+            borderColor: "#b91c1c",
+            borderWidth: 1.8,
+            pointRadius: 0,
+            tension: 0.3,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: true } },
+          scales: {
+            x: { display: false },
+            y: { display: false },
+          },
+        },
+      });
+
+      // Rain, wind, humidity 24-cell strips
+      const rainStrip = document.getElementById("rainStrip");
+      const windStrip = document.getElementById("windStrip");
+      const rhumStrip = document.getElementById("rhumStrip");
+      rainStrip.innerHTML = "";
+      windStrip.innerHTML = "";
+      rhumStrip.innerHTML = "";
+
+      hrs.forEach((h) => {
+        const rDiv = document.createElement("div");
+        rDiv.className = "rain-cell" + ((h.rain || 0) > 0 ? " wet" : "");
+        rDiv.title = `${String(h.hour).padStart(2, "0")}:00 — Rain: ${(h.rain || 0).toFixed(1)} mm`;
+        rainStrip.appendChild(rDiv);
+
+        const wDiv = document.createElement("div");
+        const wVal = Math.round(h.wind || 0);
+        wDiv.className = "cell-box" + (wVal >= 15 ? " wind-high" : "");
+        wDiv.textContent = wVal;
+        windStrip.appendChild(wDiv);
+
+        const hDiv = document.createElement("div");
+        hDiv.className = "cell-box";
+        hDiv.textContent = Math.round(h.rhum || 0);
+        rhumStrip.appendChild(hDiv);
+      });
+
+      // Band width sparkline
+      if (bandChart) bandChart.destroy();
+      bandChart = new Chart(document.getElementById("bandChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            data: widths,
+            borderColor: "#a16207",
+            backgroundColor: "rgba(217, 119, 6, 0.14)",
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.3,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { display: false },
+            y: { display: false },
           },
         },
       });
     }
 
-    async function loadForecast() {
+    function selectDay(iso) {
+      selectedDate = iso;
+      dateInput.value = iso;
+      const dates = Object.keys(windowCache).sort();
+      renderWeekTiles(dates);
+      if (windowCache[iso]) renderDetail(windowCache[iso]);
+    }
+
+    async function loadWindow(targetIso) {
       clearError();
-      const targetDate = dateInput.value;
-      if (!targetDate) return;
+      const dates = [];
+      for (let i = -6; i <= 0; i++) {
+        const d = shiftIsoDate(targetIso, i);
+        if ((!earliestDate || d >= earliestDate) && (!latestDate || d <= latestDate)) {
+          dates.push(d);
+        }
+      }
+      if (!dates.includes(targetIso)) dates.push(targetIso);
 
       try {
-        const resp = await fetch(`/forecast?date=${encodeURIComponent(targetDate)}`, {
-          headers: { "X-API-Key": apiKeyInput.value },
-        });
-        const body = await resp.json();
-        if (!resp.ok) {
-          showError(body.detail || "Failed to load forecast.");
+        const results = await Promise.all(
+          dates.map((d) => fetchDay(d).catch((err) => ({ _error: err.message, date: d })))
+        );
+        const valid = results.filter((r) => !r._error);
+        if (valid.length === 0) {
+          showError(results[0]._error || "Could not load forecasts.");
           return;
         }
-        metaDate.textContent = `Forecast Date: ${body.date}`;
-        metaModel.textContent = `Model Version: ${body.model_version}`;
-        explanationBox.textContent = body.explanation;
-        renderChart(body);
+        windowCache = {};
+        valid.forEach((r) => { windowCache[r.date] = r; });
+        selectedDate = windowCache[targetIso] ? targetIso : valid[valid.length - 1].date;
+        renderWeekTiles(Object.keys(windowCache).sort());
+        renderDetail(windowCache[selectedDate]);
       } catch (err) {
-        showError("Network error while fetching forecast.");
+        showError(err.message || "Network error while loading forecast.");
       }
     }
+
+    btnSimple.addEventListener("click", () => {
+      btnSimple.classList.add("active");
+      btnDetailed.classList.remove("active");
+      detailStrips.classList.add("hidden");
+    });
+
+    btnDetailed.addEventListener("click", () => {
+      btnDetailed.classList.add("active");
+      btnSimple.classList.remove("active");
+      detailStrips.classList.remove("hidden");
+    });
+
+    helpToggle.addEventListener("click", () => {
+      helpDrawer.classList.toggle("open");
+    });
+
+    loadBtn.addEventListener("click", () => loadWindow(dateInput.value));
+    dateInput.addEventListener("change", () => loadWindow(dateInput.value));
 
     async function init() {
       try {
         const resp = await fetch("/health");
         const health = await resp.json();
-        if (health.earliest_date) dateInput.min = health.earliest_date;
-        if (health.latest_date) {
-          dateInput.max = health.latest_date;
-          dateInput.value = health.latest_date;
-          await loadForecast();
+        earliestDate = health.earliest_date;
+        latestDate = health.latest_date;
+        if (earliestDate) dateInput.min = earliestDate;
+        if (latestDate) {
+          dateInput.max = latestDate;
+          dateInput.value = latestDate;
+          await loadWindow(latestDate);
         } else {
-          explanationBox.textContent = "No trained dataset found yet. Run make data && make train.";
+          document.getElementById("explanationBox").textContent =
+            "No trained dataset found yet. Run make data && make train.";
         }
       } catch (err) {
         showError("Could not connect to ForecastWise API.");
       }
     }
 
-    loadBtn.addEventListener("click", loadForecast);
-    dateInput.addEventListener("change", loadForecast);
     init();
   </script>
 </body>

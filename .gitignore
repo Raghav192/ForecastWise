@@ -9,6 +9,7 @@ dist/
 .venv/
 venv/
 .pytest_cache/
+.pytest_tmp/
 .ruff_cache/
 
 # Raw and processed data (never commit raw data)

@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forecastwise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forecastwise}
+      POSTGRES_DB: ${POSTGRES_DB:-forecastwise}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forecastwise} -d ${POSTGRES_DB:-forecastwise}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-forecastwise}:${POSTGRES_PASSWORD:-forecastwise}@db:5432/${POSTGRES_DB:-forecastwise}
+      API_KEY: ${API_KEY:-forecastwise-dev-key}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./reports:/app/reports
+
+volumes:
+  pgdata:

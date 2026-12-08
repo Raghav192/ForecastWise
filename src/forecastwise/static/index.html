@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForecastWise — Ireland Day-Ahead Demand Forecast</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #526071;
+      --accent: #0f766e;
+      --border: #dce3ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input {
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .explanation {
+      background: #f0fdfa;
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 0.98rem;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+    .error {
+      color: #b91c1c;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 10px 14px;
+      border-radius: 6px;
+      display: none;
+      margin-bottom: 14px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 380px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ForecastWise</h1>
+      <p class="subtitle">Explainable 24-hour Irish electricity demand forecast (p10–p90 uncertainty band)</p>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <div class="field">
+          <label for="dateInput">Forecast Date (UTC)</label>
+          <input type="date" id="dateInput" />
+        </div>
+        <div class="field">
+          <label for="apiKeyInput">API Key (X-API-Key)</label>
+          <input type="password" id="apiKeyInput" value="forecastwise-dev-key" />
+        </div>
+        <button id="loadBtn" type="button">Get Forecast</button>
+      </div>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+
+    <div class="card">
+      <div class="meta">
+        <span id="metaDate">Date: —</span>
+        <span id="metaModel">Model: —</span>
+      </div>
+      <div id="explanationBox" class="explanation">Loading forecast...</div>
+      <div class="chart-wrap">
+        <canvas id="forecastChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const dateInput = document.getElementById("dateInput");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const errorBox = document.getElementById("errorBox");
+    const metaDate = document.getElementById("metaDate");
+    const metaModel = document.getElementById("metaModel");
+    const explanationBox = document.getElementById("explanationBox");
+    let chart = null;
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    function clearError() {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+
+    function renderChart(data) {
+      const labels = data.hourly.map((h) => String(h.hour).padStart(2, "0") + ":00");
+      const p10 = data.hourly.map((h) => h.p10);
+      const p50 = data.hourly.map((h) => h.p50);
+      const p90 = data.hourly.map((h) => h.p90);
+
+      if (chart) chart.destroy();
+      const ctx = document.getElementById("forecastChart").getContext("2d");
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "p90 (Upper 80% Band)",
+              data: p90,
+              borderColor: "rgba(15, 118, 110, 0.25)",
+              backgroundColor: "rgba(15, 118, 110, 0.14)",
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: "+1",
+              tension: 0.25,
+            },
+            {
+              label: "p10 (Lower 80% Band)",
+              data: p10,
+              borderColor: "rgba(15, 118, 110, 0.25)",
+              backgroundColor: "rgba(15, 118, 110, 0.14)",
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: false,
+              tension: 0.25,
+            },
+            {
+              label: "p50 Forecast (MW)",
+              data: p50,
+              borderColor: "#0f766e",
+              backgroundColor: "#0f766e",
+              borderWidth: 2.5,
+              pointRadius: 3,
+              fill: false,
+              tension: 0.25,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            y: {
+              title: { display: true, text: "System Demand (MW)" },
+            },
+            x: {
+              title: { display: true, text: "Hour (UTC)" },
+            },
+          },
+        },
+      });
+    }
+
+    async function loadForecast() {
+      clearError();
+      const targetDate = dateInput.value;
+      if (!targetDate) return;
+
+      try {
+        const resp = await fetch(`/forecast?date=${encodeURIComponent(targetDate)}`, {
+          headers: { "X-API-Key": apiKeyInput.value },
+        });
+        const body = await resp.json();
+        if (!resp.ok) {
+          showError(body.detail || "Failed to load forecast.");
+          return;
+        }
+        metaDate.textContent = `Forecast Date: ${body.date}`;
+        metaModel.textContent = `Model Version: ${body.model_version}`;
+        explanationBox.textContent = body.explanation;
+        renderChart(body);
+      } catch (err) {
+        showError("Network error while fetching forecast.");
+      }
+    }
+
+    async function init() {
+      try {
+        const resp = await fetch("/health");
+        const health = await resp.json();
+        if (health.earliest_date) dateInput.min = health.earliest_date;
+        if (health.latest_date) {
+          dateInput.max = health.latest_date;
+          dateInput.value = health.latest_date;
+          await loadForecast();
+        } else {
+          explanationBox.textContent = "No trained dataset found yet. Run make data && make train.";
+        }
+      } catch (err) {
+        showError("Could not connect to ForecastWise API.");
+      }
+    }
+
+    loadBtn.addEventListener("click", loadForecast);
+    dateInput.addEventListener("change", loadForecast);
+    init();
+  </script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # ForecastWise
 
+[![CI](https://github.com/Raghav192/ForecastWise/actions/workflows/ci.yml/badge.svg)](https://github.com/Raghav192/ForecastWise/actions/workflows/ci.yml)
+
 ForecastWise is a small, explainable day-ahead electricity demand forecasting service built exclusively on open Irish energy, weather, and calendar data. At midnight, it predicts the next 24 hourly electricity demand values (in MW) alongside an 80% uncertainty band (`p10`–`p90`) and a plain-English explanation of the top three drivers, served through a FastAPI backend backed by PostgreSQL and a single static Chart.js web page in Docker. **National demand stands in for a single business meter: the forecasting method transfers to an SME, not the national MW numbers.**
 
 ![ForecastWise Web UI Screenshot](reports/ui_screenshot.png)
@@ -14,7 +16,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open **http://localhost:8000** in your browser. If `data/processed/hourly_demand_weather.parquet` or `artifacts/lightgbm_quantiles.pkl` is not present locally, the container entrypoint automatically downloads recent open data and trains the LightGBM quantile model on startup.
+Open **http://localhost:8000** in your browser. On a clean clone, `data/processed/` and `artifacts/` do not exist in the repository (both are git-ignored and generated at runtime). When `data/processed/hourly_demand_weather.parquet` or `artifacts/lightgbm_quantiles.pkl` is missing locally, the container entrypoint automatically downloads recent open data, creates `artifacts/`, and trains the LightGBM quantile model on startup.
 
 ### Option 2: Local Python 3.11 workflow
 
@@ -29,10 +31,10 @@ make test   # Run ruff lint + pytest suite (including leakage tests)
 make run    # Start FastAPI + UI at http://localhost:8000
 ```
 
-Query the API directly:
+Query the API directly (using `API_KEY` from your `.env` file):
 
 ```bash
-curl -H "X-API-Key: forecastwise-dev-key" "http://localhost:8000/forecast?date=2026-11-30"
+curl -H "X-API-Key: $API_KEY" "http://localhost:8000/forecast?date=2026-11-30"
 ```
 
 ## Results
